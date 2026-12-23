@@ -232,6 +232,11 @@
     if (autoplay) audio.play().catch(function () { });
   }
 
+  audio.addEventListener('error', function () {
+    if (!now) return;
+    playProblem(now.pack, now.chapter, { name: 'MediaError', code: audio.error ? audio.error.code : 0 });
+  });
+
   function skip(sec) {
     if (!now) return;
     var target = Math.max(0, Math.min(audio.duration || 0, audio.currentTime + sec));
@@ -540,6 +545,36 @@
     });
   }
 
+  /* لما التشغيل يفشل: رسالة واضحة + زرار محاولة تانية + تنزيل الفصل */
+  function playProblem(pack, ch, err) {
+    var name = (err && err.name) || '';
+    var code = (err && err.code) || (audio.error ? audio.error.code : 0);
+    var msg = name === 'NotAllowedError'
+      ? 'المتصفح مش سامح يشغّل الصوت لوحده. دوس «حاول تاني».'
+      : 'مش قادر أشغّل الصوت دلوقتي. جرّب «حاول تاني»، ولو لسه، استخدم «حمّل الفصل ده» أو افتح اللينك في كروم.';
+    var box = document.getElementById('playProblem');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'playProblem';
+      box.setAttribute('style', 'margin:14px 0 0;background:#7a1f1f;color:#fff;border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.7;text-align:center');
+      var host = document.querySelector('.player');
+      if (host) host.appendChild(box); else document.body.appendChild(box);
+    }
+    box.textContent = msg + (code ? ' (' + code + ')' : '');
+    var b = document.createElement('button');
+    b.className = 'btn';
+    b.setAttribute('style', 'margin-top:10px;background:#fff;color:#7a1f1f');
+    b.textContent = 'حاول تاني';
+    b.onclick = function () {
+      box.remove();
+      try { audio.load(); } catch (e) { }
+      var p;
+      try { p = audio.play(); } catch (e) { playProblem(pack, ch, e); return; }
+      if (p && p.catch) p.catch(function (e) { playProblem(pack, ch, e); });
+    };
+    box.appendChild(b);
+  }
+
   function renderPlayer(packId, chId) {
     loadPacks().then(function () {
       var pack = findPack(packId), ch = findChapter(pack, chId);
@@ -580,8 +615,11 @@
         '</div>';
 
       document.getElementById('playBtn').onclick = function () {
-        if (audio.paused) audio.play().catch(function () { toast('مش قادر أشغّل الصوت'); });
-        else audio.pause();
+        if (audio.paused) {
+          var pr;
+          try { pr = audio.play(); } catch (e) { playProblem(pack, ch, e); return; }
+          if (pr && pr.catch) pr.catch(function (e) { playProblem(pack, ch, e); });
+        } else audio.pause();
         paintPlayer();
       };
       document.getElementById('back15').onclick = function () { skip(-15); };
@@ -631,7 +669,11 @@
           });
       };
 
-      if (!audio.paused) audio.play().catch(function () { });
+      try { audio.preload = 'auto'; } catch (e) { }
+      if (!audio.paused) {
+        var rp = audio.play();
+        if (rp && rp.catch) rp.catch(function (e) { playProblem(pack, ch, e); });
+      } else { try { audio.load(); } catch (e) { } }
       paintPlayer();
     });
   }
