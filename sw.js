@@ -1,5 +1,5 @@
 /* Service worker: keeps the app and downloaded chapters on the device. */
-var SHELL = 'mahadaraty-shell-v1';
+var SHELL = 'mahadaraty-shell-v2';
 var AUDIO = 'audio-v1';
 
 var SHELL_FILES = [
@@ -29,9 +29,10 @@ self.addEventListener('install', function (event) {
 self.addEventListener('activate', function (event) {
   event.waitUntil(
     caches.keys().then(function (keys) {
-      return Promise.all(keys.map(function (k) {
-        if (k !== SHELL && k !== AUDIO) return caches.delete(k);
-      }));
+      /* يمسح نسخ التطبيق ده القديمة بس — مش كاشات باقي التطبيقات ولا الفصول المحمّلة */
+      return Promise.all(keys.filter(function (k) {
+        return k.indexOf('mahadaraty-') === 0 && k !== SHELL;
+      }).map(function (k) { return caches.delete(k); }));
     }).then(function () { return self.clients.claim(); })
   );
 });
@@ -60,16 +61,15 @@ self.addEventListener('fetch', function (event) {
   if (req.mode === 'navigate') {
     event.respondWith(
       caches.match(req).then(function (hit) {
-        if (hit) return hit;
-        return fetch(req).then(function (resp) {
+        var net = fetch(req).then(function (resp) {
           if (resp && resp.ok) {
             var copy = resp.clone();
             caches.open(SHELL).then(function (cache) { cache.put(req, copy); });
           }
           return resp;
-        }).catch(function () {
-          return caches.match('./index.html');
         });
+        if (hit) { net.catch(function () { }); return hit; }
+        return net.catch(function () { return caches.match('./index.html'); });
       })
     );
     return;
@@ -77,14 +77,15 @@ self.addEventListener('fetch', function (event) {
 
   event.respondWith(
     caches.match(req).then(function (hit) {
-      if (hit) return hit;
-      return fetch(req).then(function (resp) {
+      var net = fetch(req).then(function (resp) {
         if (resp && resp.ok) {
           var copy = resp.clone();
           caches.open(SHELL).then(function (cache) { cache.put(req, copy); });
         }
         return resp;
-      }).catch(function () { return caches.match('./index.html'); });
+      });
+      if (hit) { net.catch(function () { }); return hit; }
+      return net.catch(function () { return caches.match('./index.html'); });
     })
   );
 });
