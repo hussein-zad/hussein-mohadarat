@@ -23,5 +23,37 @@
     </div>
   </noscript>
   <script src="app.js"></script>
+
+<script>/* زر تثبيت التطبيق */
+(function(){
+  if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return;
+  if (window.navigator.standalone) return;
+  var btn = null;
+  function make(){
+    if (btn) return btn;
+    btn = document.createElement('button');
+    btn.id = 'appInstallBtn';
+    btn.type = 'button';
+    btn.textContent = 'ثبّت التطبيق على الشاشة';
+    btn.setAttribute('style', 'position:fixed;bottom:calc(84px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:2147483000;background:#0f5c3f;color:#fff;border:1px solid rgba(255,255,255,.25);padding:12px 20px;border-radius:999px;font:15px/1.2 Tajawal,system-ui,sans-serif;box-shadow:0 8px 22px rgba(0,0,0,.28);direction:rtl;cursor:pointer');
+    btn.onclick = function(){
+      if (window.__bipEvent && window.__bipEvent.prompt) { window.__bipEvent.prompt(); }
+      else { alert('من قائمة كروم: ⋮ ثم «إضافة إلى الشاشة الرئيسية»'); }
+      btn.remove(); btn = null;
+    };
+    document.body.appendChild(btn);
+    return btn;
+  }
+  window.addEventListener('beforeinstallprompt', function(e){
+    e.preventDefault(); window.__bipEvent = e; setTimeout(make, 1200);
+  });
+  window.addEventListener('appinstalled', function(){ if (btn) { btn.remove(); btn = null; } });
+  window.addEventListener('load', function(){
+    setTimeout(function(){
+      if (document.body && !btn && !(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)) make();
+    }, 2500);
+  });
+})();
+</script>
 </body>
 </html>
