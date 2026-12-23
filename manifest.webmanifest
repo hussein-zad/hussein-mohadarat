@@ -1,0 +1,17 @@
+{
+  "name": "محاضراتي",
+  "short_name": "محاضراتي",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F7F1E5",
+  "theme_color": "#1E5B54",
+  "description": "محاضرات الدبلوم: تسمعها وتقراها وتذاكر منها، وتشتغل من غير إنترنت.",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
