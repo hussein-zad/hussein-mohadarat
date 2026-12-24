@@ -1,11 +1,12 @@
 {
-  "formatVersion": 1,
-  "id": "research-methods",
-  "title": "مناهج البحث في علم النفس الإكلينيكي",
-  "subtitle": "دبلوم علم النفس الإكلينيكي",
-  "author": "أ. حسين أيمن محمد",
-  "chapters": [
-    "ch01",
-    "ch02"
-  ]
+ "formatVersion": 1,
+ "id": "research-methods",
+ "title": "مناهج البحث في علم النفس الإكلينيكي",
+ "subtitle": "دبلوم علم النفس الإكلينيكي",
+ "author": "أ. حسين أيمن محمد",
+ "chapters": [
+  "ch01",
+  "ch02",
+  "ch03"
+ ]
 }
