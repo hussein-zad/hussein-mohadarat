@@ -13,7 +13,9 @@ var SHELL_FILES = [
   './packs/index.json',
   './packs/research-methods/manifest.json',
   './packs/research-methods/chapters/ch01/meta.json',
-  './packs/research-methods/chapters/ch01/lecture.md'
+  './packs/research-methods/chapters/ch01/lecture.md',
+  './packs/research-methods/chapters/ch02/meta.json',
+  './packs/research-methods/chapters/ch02/lecture.md'
 ];
 
 self.addEventListener('install', function (event) {
@@ -29,10 +31,9 @@ self.addEventListener('install', function (event) {
 self.addEventListener('activate', function (event) {
   event.waitUntil(
     caches.keys().then(function (keys) {
-      /* يمسح نسخ التطبيق ده القديمة بس — مش كاشات باقي التطبيقات ولا الفصول المحمّلة */
-      return Promise.all(keys.filter(function (k) {
-        return k.indexOf('mahadaraty-') === 0 && k !== SHELL;
-      }).map(function (k) { return caches.delete(k); }));
+      return Promise.all(keys.map(function (k) {
+        if (k !== SHELL && k !== AUDIO) return caches.delete(k);
+      }));
     }).then(function () { return self.clients.claim(); })
   );
 });
@@ -61,15 +62,35 @@ self.addEventListener('fetch', function (event) {
   if (req.mode === 'navigate') {
     event.respondWith(
       caches.match(req).then(function (hit) {
-        var net = fetch(req).then(function (resp) {
+        if (hit) return hit;
+        return fetch(req).then(function (resp) {
           if (resp && resp.ok) {
             var copy = resp.clone();
             caches.open(SHELL).then(function (cache) { cache.put(req, copy); });
           }
           return resp;
+        }).catch(function () {
+          return caches.match('./index.html');
         });
-        if (hit) { net.catch(function () { }); return hit; }
-        return net.catch(function () { return caches.match('./index.html'); });
+      })
+    );
+    return;
+  }
+
+  /* pack data is network-first so a newly added chapter shows up on the next
+     visit; the cache keeps it working offline. */
+  if (url.pathname.indexOf('/packs/') >= 0) {
+    event.respondWith(
+      fetch(req).then(function (resp) {
+        if (resp && resp.ok) {
+          var copy = resp.clone();
+          caches.open(SHELL).then(function (cache) { cache.put(req, copy); });
+        }
+        return resp;
+      }).catch(function () {
+        return caches.match(req).then(function (hit) {
+          return hit || caches.match('./index.html');
+        });
       })
     );
     return;
@@ -77,15 +98,14 @@ self.addEventListener('fetch', function (event) {
 
   event.respondWith(
     caches.match(req).then(function (hit) {
-      var net = fetch(req).then(function (resp) {
+      if (hit) return hit;
+      return fetch(req).then(function (resp) {
         if (resp && resp.ok) {
           var copy = resp.clone();
           caches.open(SHELL).then(function (cache) { cache.put(req, copy); });
         }
         return resp;
-      });
-      if (hit) { net.catch(function () { }); return hit; }
-      return net.catch(function () { return caches.match('./index.html'); });
+      }).catch(function () { return caches.match('./index.html'); });
     })
   );
 });
