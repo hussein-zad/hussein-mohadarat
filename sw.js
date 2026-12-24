@@ -1,5 +1,5 @@
 /* Service worker: keeps the app and downloaded chapters on the device. */
-var SHELL = 'mahadaraty-shell-v3';
+var SHELL = 'mahadaraty-shell-v4';
 var AUDIO = 'audio-v1';
 
 var SHELL_FILES = [
@@ -15,7 +15,9 @@ var SHELL_FILES = [
   './packs/research-methods/chapters/ch01/meta.json',
   './packs/research-methods/chapters/ch01/lecture.md',
   './packs/research-methods/chapters/ch02/meta.json',
-  './packs/research-methods/chapters/ch02/lecture.md'
+  './packs/research-methods/chapters/ch02/lecture.md',
+  './packs/research-methods/chapters/ch03/meta.json',
+  './packs/research-methods/chapters/ch03/lecture.md'
 ];
 
 self.addEventListener('install', function (event) {
