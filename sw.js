@@ -1,7 +1,7 @@
 /* Service worker: keeps the app and downloaded chapters on the device.
    Shell files (html/js/css/json) are network-first so a phone can never get
    stuck on an old copy of the app; the cache is the offline fallback. */
-var SHELL = 'mahadaraty-shell-v6';
+var SHELL = 'mahadaraty-shell-v7';
 var AUDIO = 'audio-v1';
 
 var SHELL_FILES = [
@@ -25,7 +25,9 @@ var SHELL_FILES = [
   './packs/research-methods/chapters/ch05/meta.json',
   './packs/research-methods/chapters/ch05/lecture.md',
   './packs/research-methods/chapters/ch06/meta.json',
-  './packs/research-methods/chapters/ch06/lecture.md'
+  './packs/research-methods/chapters/ch06/lecture.md',
+  './packs/research-methods/chapters/ch07/meta.json',
+  './packs/research-methods/chapters/ch07/lecture.md'
 ];
 
 self.addEventListener('install', function (event) {
