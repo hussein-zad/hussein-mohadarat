@@ -232,11 +232,6 @@
     if (autoplay) audio.play().catch(function () { });
   }
 
-  audio.addEventListener('error', function () {
-    if (!now) return;
-    playProblem(now.pack, now.chapter, { name: 'MediaError', code: audio.error ? audio.error.code : 0 });
-  });
-
   function skip(sec) {
     if (!now) return;
     var target = Math.max(0, Math.min(audio.duration || 0, audio.currentTime + sec));
@@ -349,6 +344,21 @@
       '</div>';
   }
 
+  /* one card for a chapter, shared by the home list and the subject page */
+  function chapterCard(pack, ch, num) {
+    var pct = chapterPercent(pack, ch);
+    var done = chapterDone(pack, ch);
+    var dur = chapterDur(pack, ch);
+    return '<a class="card" href="#/pack/' + encodeURIComponent(pack.id) + '/ch/' + encodeURIComponent(ch.id) + '">' +
+      '<div class="meta" style="margin-top:0"><span class="grow" style="font-size:13px;color:#B98A2E;font-weight:700">' + num + '</span>' +
+      '<span style="font-size:12px;color:#8A9793">' + (ch.audio ? clock(dur) : 'نص') + '</span></div>' +
+      '<h3 style="margin-top:6px">' + esc(ch.title) + '</h3>' +
+      '<div class="meta"><span class="grow">' + (done ? '' : '<bdi>' + pct + '%</bdi>') + '</span>' +
+      '<span class="pct' + (done ? ' done' : '') + '">' + (done ? 'خلصت' : '') + '</span></div>' +
+      '<div class="bar' + (done ? ' done' : '') + '"><i style="width:' + (done ? 100 : pct) + '%"></i></div>' +
+      '</a>';
+  }
+
   function renderHome() {
     app.innerHTML = header('محاضراتي', 'محاضرات الدبلوم — تسمعها وتقراها في أي وقت', null, true) +
       '<div class="wrap" id="homeBody"><p class="note">بيفتح…</p></div>';
@@ -356,20 +366,21 @@
     loadPacks().then(function (list) {
       var body = document.getElementById('homeBody');
       if (!body) return;
-      if (!list.length) {
-        body.innerHTML = '<div class="empty"><h3>مفيش مواد</h3><p>حزمة المادة مش موجودة في الموقع.</p></div>';
+      var rows = [];
+      list.forEach(function (p) {
+        p.chapters.forEach(function (ch) { rows.push({ pack: p, ch: ch }); });
+      });
+      if (!rows.length) {
+        body.innerHTML = '<div class="empty"><h3>مفيش محاضرات</h3><p>حزمة المادة مش موجودة في الموقع.</p></div>';
         return;
       }
-      body.innerHTML = list.map(function (p) {
-        var pct = packPercent(p);
-        var done = pct >= 100;
-        return '<a class="card" href="#/pack/' + encodeURIComponent(p.id) + '">' +
-          '<h3>' + esc(p.title) + '</h3>' +
-          (p.subtitle ? '<div class="meta">' + esc(p.subtitle) + '</div>' : '') +
-          '<div class="meta"><span class="grow">' + p.chapters.length + ' محاضرة</span>' +
-          '<span class="pct' + (done ? ' done' : '') + '">' + (done ? 'خلصت' : 'خلصت <bdi>' + pct + '%</bdi>') + '</span></div>' +
-          '<div class="bar' + (done ? ' done' : '') + '"><i style="width:' + pct + '%"></i></div>' +
-          '</a>';
+      var multi = list.length > 1;
+      body.innerHTML = rows.map(function (x, i) {
+        var label = '';
+        if (multi && (i === 0 || rows[i - 1].pack !== x.pack)) {
+          label = '<p class="note" style="margin:18px 0 8px;font-weight:700;color:#1E5B54">' + esc(x.pack.title) + '</p>';
+        }
+        return label + chapterCard(x.pack, x.ch, i + 1);
       }).join('');
     }).catch(function () {
       var body = document.getElementById('homeBody');
@@ -391,17 +402,7 @@
         '</div>';
 
       document.getElementById('chapters').innerHTML = pack.chapters.map(function (ch) {
-        var pct = chapterPercent(pack, ch);
-        var done = chapterDone(pack, ch);
-        var dur = chapterDur(pack, ch);
-        return '<a class="card" href="#/pack/' + encodeURIComponent(pack.id) + '/ch/' + encodeURIComponent(ch.id) + '">' +
-          '<div class="meta" style="margin-top:0"><span class="grow" style="font-size:13px;color:#B98A2E;font-weight:700">' + ch.order + '</span>' +
-          '<span style="font-size:12px;color:#8A9793">' + (ch.audio ? clock(dur) : 'نص') + '</span></div>' +
-          '<h3 style="margin-top:6px">' + esc(ch.title) + '</h3>' +
-          '<div class="meta"><span class="grow">' + (done ? '' : '<bdi>' + pct + '%</bdi>') + '</span>' +
-          '<span class="pct' + (done ? ' done' : '') + '">' + (done ? 'خلصت' : '') + '</span></div>' +
-          '<div class="bar' + (done ? ' done' : '') + '"><i style="width:' + (done ? 100 : pct) + '%"></i></div>' +
-          '</a>';
+        return chapterCard(pack, ch, ch.order);
       }).join('');
 
       var q = document.getElementById('q');
@@ -545,36 +546,6 @@
     });
   }
 
-  /* لما التشغيل يفشل: رسالة واضحة + زرار محاولة تانية + تنزيل الفصل */
-  function playProblem(pack, ch, err) {
-    var name = (err && err.name) || '';
-    var code = (err && err.code) || (audio.error ? audio.error.code : 0);
-    var msg = name === 'NotAllowedError'
-      ? 'المتصفح مش سامح يشغّل الصوت لوحده. دوس «حاول تاني».'
-      : 'مش قادر أشغّل الصوت دلوقتي. جرّب «حاول تاني»، ولو لسه، استخدم «حمّل الفصل ده» أو افتح اللينك في كروم.';
-    var box = document.getElementById('playProblem');
-    if (!box) {
-      box = document.createElement('div');
-      box.id = 'playProblem';
-      box.setAttribute('style', 'margin:14px 0 0;background:#7a1f1f;color:#fff;border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.7;text-align:center');
-      var host = document.querySelector('.player');
-      if (host) host.appendChild(box); else document.body.appendChild(box);
-    }
-    box.textContent = msg + (code ? ' (' + code + ')' : '');
-    var b = document.createElement('button');
-    b.className = 'btn';
-    b.setAttribute('style', 'margin-top:10px;background:#fff;color:#7a1f1f');
-    b.textContent = 'حاول تاني';
-    b.onclick = function () {
-      box.remove();
-      try { audio.load(); } catch (e) { }
-      var p;
-      try { p = audio.play(); } catch (e) { playProblem(pack, ch, e); return; }
-      if (p && p.catch) p.catch(function (e) { playProblem(pack, ch, e); });
-    };
-    box.appendChild(b);
-  }
-
   function renderPlayer(packId, chId) {
     loadPacks().then(function () {
       var pack = findPack(packId), ch = findChapter(pack, chId);
@@ -615,11 +586,8 @@
         '</div>';
 
       document.getElementById('playBtn').onclick = function () {
-        if (audio.paused) {
-          var pr;
-          try { pr = audio.play(); } catch (e) { playProblem(pack, ch, e); return; }
-          if (pr && pr.catch) pr.catch(function (e) { playProblem(pack, ch, e); });
-        } else audio.pause();
+        if (audio.paused) audio.play().catch(function () { toast('مش قادر أشغّل الصوت'); });
+        else audio.pause();
         paintPlayer();
       };
       document.getElementById('back15').onclick = function () { skip(-15); };
@@ -669,11 +637,7 @@
           });
       };
 
-      try { audio.preload = 'auto'; } catch (e) { }
-      if (!audio.paused) {
-        var rp = audio.play();
-        if (rp && rp.catch) rp.catch(function (e) { playProblem(pack, ch, e); });
-      } else { try { audio.load(); } catch (e) { } }
+      if (!audio.paused) audio.play().catch(function () { });
       paintPlayer();
     });
   }

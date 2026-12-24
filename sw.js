@@ -1,5 +1,5 @@
 /* Service worker: keeps the app and downloaded chapters on the device. */
-var SHELL = 'mahadaraty-shell-v2';
+var SHELL = 'mahadaraty-shell-v3';
 var AUDIO = 'audio-v1';
 
 var SHELL_FILES = [
