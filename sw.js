@@ -1,7 +1,7 @@
 /* Service worker: keeps the app and downloaded chapters on the device.
    Shell files (html/js/css/json) are network-first so a phone can never get
    stuck on an old copy of the app; the cache is the offline fallback. */
-var SHELL = 'mahadaraty-shell-v7';
+var SHELL = 'mahadaraty-shell-v8';
 var AUDIO = 'audio-v1';
 
 var SHELL_FILES = [
@@ -72,7 +72,7 @@ self.addEventListener('message', function (event) {
 function isShell(url, req) {
   if (req.mode === 'navigate') return true;
   if (url.pathname.endsWith('/') || url.pathname.endsWith('.html')) return true;
-  if (/\.(js|css|webmanifest|json|md)$/i.test(url.pathname)) return true;
+  if (/\.(js|css|webmanifest|json|md|apk)$/i.test(url.pathname)) return true;
   return false;
 }
 
