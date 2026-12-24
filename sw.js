@@ -1,5 +1,7 @@
-/* Service worker: keeps the app and downloaded chapters on the device. */
-var SHELL = 'mahadaraty-shell-v5';
+/* Service worker: keeps the app and downloaded chapters on the device.
+   Shell files (html/js/css/json) are network-first so a phone can never get
+   stuck on an old copy of the app; the cache is the offline fallback. */
+var SHELL = 'mahadaraty-shell-v6';
 var AUDIO = 'audio-v1';
 
 var SHELL_FILES = [
@@ -21,7 +23,9 @@ var SHELL_FILES = [
   './packs/research-methods/chapters/ch04/meta.json',
   './packs/research-methods/chapters/ch04/lecture.md',
   './packs/research-methods/chapters/ch05/meta.json',
-  './packs/research-methods/chapters/ch05/lecture.md'
+  './packs/research-methods/chapters/ch05/lecture.md',
+  './packs/research-methods/chapters/ch06/meta.json',
+  './packs/research-methods/chapters/ch06/lecture.md'
 ];
 
 self.addEventListener('install', function (event) {
@@ -34,15 +38,41 @@ self.addEventListener('install', function (event) {
   );
 });
 
+/* a new version takes over at once, and any open page reloads itself once so
+   nobody keeps looking at the old shell */
 self.addEventListener('activate', function (event) {
   event.waitUntil(
     caches.keys().then(function (keys) {
+      /* an older shell cache means this is an update, not a first install */
+      var updating = keys.some(function (k) {
+        return k.indexOf('mahadaraty-shell-') === 0 && k !== SHELL;
+      });
       return Promise.all(keys.map(function (k) {
         if (k !== SHELL && k !== AUDIO) return caches.delete(k);
-      }));
-    }).then(function () { return self.clients.claim(); })
+      })).then(function () {
+        return self.clients.claim().then(function () {
+          if (!updating) return;
+          return self.clients.matchAll({ type: 'window' }).then(function (list) {
+            list.forEach(function (client) {
+              try { client.navigate(client.url); } catch (e) { }
+            });
+          });
+        });
+      });
+    })
   );
 });
+
+self.addEventListener('message', function (event) {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+});
+
+function isShell(url, req) {
+  if (req.mode === 'navigate') return true;
+  if (url.pathname.endsWith('/') || url.pathname.endsWith('.html')) return true;
+  if (/\.(js|css|webmanifest|json|md)$/i.test(url.pathname)) return true;
+  return false;
+}
 
 self.addEventListener('fetch', function (event) {
   var req = event.request;
@@ -65,27 +95,8 @@ self.addEventListener('fetch', function (event) {
     return;
   }
 
-  if (req.mode === 'navigate') {
-    event.respondWith(
-      caches.match(req).then(function (hit) {
-        if (hit) return hit;
-        return fetch(req).then(function (resp) {
-          if (resp && resp.ok) {
-            var copy = resp.clone();
-            caches.open(SHELL).then(function (cache) { cache.put(req, copy); });
-          }
-          return resp;
-        }).catch(function () {
-          return caches.match('./index.html');
-        });
-      })
-    );
-    return;
-  }
-
-  /* pack data is network-first so a newly added chapter shows up on the next
-     visit; the cache keeps it working offline. */
-  if (url.pathname.indexOf('/packs/') >= 0) {
+  /* shell and data: always ask the network first, keep the answer for offline */
+  if (isShell(url, req)) {
     event.respondWith(
       fetch(req).then(function (resp) {
         if (resp && resp.ok) {
@@ -95,7 +106,8 @@ self.addEventListener('fetch', function (event) {
         return resp;
       }).catch(function () {
         return caches.match(req).then(function (hit) {
-          return hit || caches.match('./index.html');
+          if (hit) return hit;
+          return caches.match('./index.html');
         });
       })
     );

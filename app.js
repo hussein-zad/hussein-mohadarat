@@ -688,8 +688,36 @@
   setTimeout(prefetchFirstChapter, 2500);
 
   if ('serviceWorker' in navigator) {
+    var hadController = !!navigator.serviceWorker.controller;
+    var reloading = false;
+    function reloadOnce() {
+      if (reloading) return;
+      if (sessionStorage.getItem('sw-reloaded') === '1') return;
+      reloading = true;
+      try { sessionStorage.setItem('sw-reloaded', '1'); } catch (e) { }
+      location.reload();
+    }
+    /* a newer worker took over: reload once so the page runs the new code */
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (hadController) reloadOnce();
+    });
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js').catch(function () { });
+      navigator.serviceWorker.register('sw.js').then(function (reg) {
+        /* ask the network for a new sw.js on every launch, not just once a day */
+        try { reg.update(); } catch (e) { }
+        reg.addEventListener('updatefound', function () {
+          var nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener('statechange', function () {
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+              try { nw.postMessage({ type: 'SKIP_WAITING' }); } catch (e) { }
+              reloadOnce();
+            }
+          });
+        });
+      }).catch(function () { });
     });
   }
 })();
+
+
