@@ -97,8 +97,15 @@
 
   /* ---------------- data ---------------- */
 
+  /* a version on every data call, so an older installed worker can never
+     answer these from its cache and hide a new pack */
+  var DATA_V = '3';
+  function withV(path) {
+    return path + (path.indexOf('?') < 0 ? '?' : '&') + 'v=' + DATA_V;
+  }
+
   function fetchJson(path) {
-    return fetch(path, { cache: 'no-cache' }).then(function (r) {
+    return fetch(withV(path), { cache: 'no-cache' }).then(function (r) {
       if (!r.ok) throw new Error(r.status + ' ' + path);
       return r.json();
     });
@@ -145,7 +152,7 @@
 
   function chapterText(ch) {
     if (ch._text != null) return Promise.resolve(ch._text);
-    return fetch(ch.textPath).then(function (r) {
+    return fetch(withV(ch.textPath)).then(function (r) {
       if (!r.ok) throw new Error('text');
       return r.text();
     }).then(function (t) { ch._text = t; return t; });
@@ -378,7 +385,9 @@
       body.innerHTML = rows.map(function (x, i) {
         var label = '';
         if (multi && (i === 0 || rows[i - 1].pack !== x.pack)) {
-          label = '<p class="note" style="margin:18px 0 8px;font-weight:700;color:#1E5B54">' + esc(x.pack.title) + '</p>';
+          label = '<div style="margin:22px 0 10px;padding:12px 16px;border-radius:16px;background:linear-gradient(135deg,#1E5B54,#14524A);color:#fff;box-shadow:0 2px 8px rgba(11,58,40,.18)">' +
+            '<div style="font-weight:800;font-size:17px;letter-spacing:.2px">' + esc(x.pack.title) + '</div>' +
+            (x.pack.subtitle ? '<div style="font-size:12px;opacity:.85;margin-top:3px">' + esc(x.pack.subtitle) + '</div>' : '') + '</div>';
         }
         return label + chapterCard(x.pack, x.ch, i + 1);
       }).join('');
@@ -546,6 +555,29 @@
     });
   }
 
+  /* say why the sound did not start, instead of one generic line */
+  function playWithReason() {
+    var p = audio.play();
+    if (!p || !p.catch) return;
+    p.catch(function (err) {
+      var e = audio.error, why = '';
+      if (e) {
+        why = e.code === 1 ? 'التشغيل اتلغى'
+          : e.code === 2 ? 'الجهاز مش قادر يقرا الملف'
+          : e.code === 3 ? 'الملف اتقطع أثناء التحميل'
+          : e.code === 4 ? 'صيغة الصوت مش مدعومة على الجهاز ده'
+          : '';
+      } else if (err && err.name === 'NotAllowedError') {
+        why = 'المتصفح محتاج تدوس تشغيل تاني';
+      } else if (err && err.message) {
+        why = err.message;
+      }
+      toast(why ? 'مش قادر أشغّل الصوت: ' + why : 'مش قادر أشغّل الصوت');
+      var n = document.getElementById('dlNote');
+      if (n) n.textContent = 'لو الصوت مش بيشتغل، دوس «حمّل الفصل ده» وبعدها شغّله من الجهاز.';
+    });
+  }
+
   function renderPlayer(packId, chId) {
     loadPacks().then(function () {
       var pack = findPack(packId), ch = findChapter(pack, chId);
@@ -586,7 +618,7 @@
         '</div>';
 
       document.getElementById('playBtn').onclick = function () {
-        if (audio.paused) audio.play().catch(function () { toast('مش قادر أشغّل الصوت'); });
+        if (audio.paused) playWithReason();
         else audio.pause();
         paintPlayer();
       };
