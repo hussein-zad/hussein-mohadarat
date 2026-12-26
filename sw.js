@@ -1,7 +1,7 @@
 /* Service worker: keeps the app and downloaded chapters on the device.
    Shell files (html/js/css/json) are network-first so a phone can never get
    stuck on an old copy of the app; the cache is the offline fallback. */
-var SHELL = 'mahadaraty-shell-v8';
+var SHELL = 'mahadaraty-shell-v9';
 var AUDIO = 'audio-v1';
 
 var SHELL_FILES = [
@@ -27,7 +27,20 @@ var SHELL_FILES = [
   './packs/research-methods/chapters/ch06/meta.json',
   './packs/research-methods/chapters/ch06/lecture.md',
   './packs/research-methods/chapters/ch07/meta.json',
-  './packs/research-methods/chapters/ch07/lecture.md'
+  './packs/research-methods/chapters/ch07/lecture.md',
+  './packs/qbank-research-methods/chapters/q01/meta.json',
+  './packs/qbank-research-methods/chapters/q02/meta.json',
+  './packs/qbank-research-methods/chapters/q03/meta.json',
+  './packs/qbank-research-methods/chapters/q04/meta.json',
+  './packs/qbank-research-methods/chapters/q05/meta.json',
+  './packs/qbank-research-methods/chapters/q06/meta.json',
+  './packs/qbank-research-methods/chapters/q01/lecture.md',
+  './packs/qbank-research-methods/chapters/q02/lecture.md',
+  './packs/qbank-research-methods/chapters/q03/lecture.md',
+  './packs/qbank-research-methods/chapters/q04/lecture.md',
+  './packs/qbank-research-methods/chapters/q05/lecture.md',
+  './packs/qbank-research-methods/chapters/q06/lecture.md',
+  './packs/qbank-research-methods/manifest.json'
 ];
 
 self.addEventListener('install', function (event) {
