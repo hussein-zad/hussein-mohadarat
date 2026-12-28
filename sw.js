@@ -1,8 +1,24 @@
 /* Service worker: keeps the app and downloaded chapters on the device.
    Shell files (html/js/css/json) are network-first so a phone can never get
    stuck on an old copy of the app; the cache is the offline fallback. */
-var SHELL = 'mahadaraty-shell-v9';
+var SHELL = 'mahadaraty-shell-v10';
 var AUDIO = 'audio-v1';
+
+var AUDIO_FILES = [
+  './packs/qbank-research-methods/chapters/q01/audio.mp3',
+  './packs/qbank-research-methods/chapters/q02/audio.mp3',
+  './packs/qbank-research-methods/chapters/q03/audio.mp3',
+  './packs/qbank-research-methods/chapters/q04/audio.mp3',
+  './packs/qbank-research-methods/chapters/q05/audio.mp3',
+  './packs/qbank-research-methods/chapters/q06/audio.mp3',
+  './packs/research-methods/chapters/ch01/audio.mp3',
+  './packs/research-methods/chapters/ch02/audio.mp3',
+  './packs/research-methods/chapters/ch03/audio.mp3',
+  './packs/research-methods/chapters/ch04/audio.mp3',
+  './packs/research-methods/chapters/ch05/audio.mp3',
+  './packs/research-methods/chapters/ch06/audio.mp3',
+  './packs/research-methods/chapters/ch07/audio.mp3'
+];
 
 var SHELL_FILES = [
   './',
@@ -180,3 +196,27 @@ function serveFromCache(request, cached) {
     });
   });
 }
+
+/* الصوت كله محلي: بيتحمّل في الكاش في الخلفية بعد التثبيت، عشان يشتغل من غير نت */
+self.addEventListener('install', function (e) {
+  e.waitUntil(
+    caches.open(AUDIO).then(function (c) {
+      return c.keys().then(function (have) {
+        var got = {};
+        have.forEach(function (r) { got[new URL(r.url).pathname] = 1; });
+        var list = AUDIO_FILES.filter(function (u) {
+          return !got[new URL(u, self.registration.scope).pathname];
+        });
+        var i = 0;
+        function next() {
+          if (i >= list.length) return Promise.resolve();
+          var u = list[i++];
+          return fetch(new Request(u, {cache: 'reload'})).then(function (r) {
+            if (r && r.ok) return c.put(u, r).catch(function () {});
+          }).catch(function () {}).then(next);
+        }
+        return next();
+      });
+    })
+  );
+});
